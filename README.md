@@ -1,5 +1,7 @@
 # bytesz
 
+[![Lianes8 Certified](https://lianes8studio.com/certified/lianes8-certified-badge.svg)](https://lianes8studio.com/certified)
+
 [![PyPI version](https://img.shields.io/pypi/v/bytesz)](https://pypi.org/project/bytesz/)
 
 Strict two-way conversion between byte counts and human sizes with explicit IEC and SI units.
