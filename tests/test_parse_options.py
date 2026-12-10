@@ -157,3 +157,16 @@ def test_huge_inputs_stay_exact() -> None:
     assert parse(f"{digits} QiB") == int(digits) * 1024**10
     assert parse(f"{digits}.5 QB") == int(digits) * 10**30 + 5 * 10**29
     assert parse("0.000000000000000000000000000001 QB") == 1
+
+
+@pytest.mark.parametrize("text", ["1 Mb", "1 b"])
+def test_short_bit_shortcuts_can_be_ambiguous_when_reading_bytes(text: str) -> None:
+    with pytest.raises(AmbiguousUnitError) as failure:
+        parse(text)
+    assert type(failure.value) is AmbiguousUnitError
+
+
+def test_explicit_long_bit_symbol_is_not_a_byte_unit() -> None:
+    with pytest.raises(UnknownUnitError, match="use parse_bits") as failure:
+        parse("1 Mbit")
+    assert type(failure.value) is UnknownUnitError

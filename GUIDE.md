@@ -121,7 +121,7 @@ from the locale. `separator` sets the text between number and unit when formatti
 | `ByteszError` | base class | `ValueError` |
 | `InvalidSizeError` | malformed input, a sign without `signed=True` | `ByteszError` |
 | `AmbiguousUnitError` | `KB`, `Mb`, `kib`, a bare `M` unless `system="si"` or `legacy=True` | `ByteszError` |
-| `UnknownUnitError` | not a size unit, or a bit unit given to `parse` (and the reverse) | `InvalidSizeError` |
+| `UnknownUnitError` | not a size unit, a long bit unit given to `parse`, or a recognized byte unit given to `parse_bits` | `InvalidSizeError` |
 | `SystemMismatchError` | an SI unit with `system="iec"` or the reverse | `InvalidSizeError` |
 | `FractionalBytesError` | not a whole byte and no `rounding` | `InvalidSizeError` |
 
@@ -130,6 +130,8 @@ Generated messages do not quote those values. Treat the attributes as caller
 data; do not log them if they may contain private information. Bad option values
 raise `ValueError`, and a non-string input to `parse` raises `TypeError`.
 Boolean options require booleans. An unknown forced unit raises `UnknownUnitError`.
+Short forms can collide: `parse("1 Mb")` and `parse("1 b")` are ambiguous,
+whereas the explicit bit suffix in `parse("1 Mbit")` is a unit from the wrong family.
 
 ## Command line
 
