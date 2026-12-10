@@ -4,11 +4,18 @@ from __future__ import annotations
 
 import argparse
 import errno
+import io
 import os
 import re
 import sys
-from collections.abc import Iterator, Sequence
-from typing import Final, TextIO
+from collections.abc import Generator, Iterator, Sequence
+from contextlib import contextmanager
+from typing import TYPE_CHECKING, Final, NoReturn, TextIO
+
+from ._checks import MAX_PRECISION
+
+if TYPE_CHECKING:
+    from _typeshed import SupportsWrite
 
 from ._units import IEC_BIT_SUFFIXES, IEC_SUFFIXES, SI_BIT_SUFFIXES, SI_SUFFIXES
 
@@ -37,13 +44,53 @@ _CLI_WORDS: Final = (
 )
 
 
-def inputs(values: Sequence[str], stdin: TextIO) -> Iterator[str]:
+_OPTION_NAME = re.compile(r"argument (--field|--precision|--system|--rounding|--decimal-point):")
+
+
+class Parser(argparse.ArgumentParser):
+    def error(self, message: str) -> NoReturn:
+        if message.startswith(
+            (
+                "--unit is not one of:",
+                "--field must be ",
+                "--precision must be ",
+                "--legacy cannot be ",
+            )
+        ):
+            super().error(message)
+        match = _OPTION_NAME.match(message)
+        if match:
+            super().error(f"invalid value for {match[1]}; use --help for usage")
+        super().error("invalid arguments; use --help for usage")
+
+    def _print_message(self, message: str, file: SupportsWrite[str] | None = None) -> None:
+        if message and file is not None and file is sys.stdout:
+            file.write(message)
+        else:
+            super()._print_message(message, file)
+
+
+@contextmanager
+def _records(stdin: TextIO) -> Iterator[TextIO]:
+    binary = getattr(stdin, "buffer", None)
+    if binary is None:
+        yield stdin
+        return
+    stream = io.TextIOWrapper(binary, encoding="utf-8")
+    try:
+        yield stream
+    finally:
+        stream.detach()
+
+
+def inputs(values: Sequence[str], stdin: TextIO) -> Generator[str, None, None]:
     """Yield the argument values, or each stdin line without its line end or a BOM."""
     if values:
         yield from values
         return
-    for number, line in enumerate(stdin):
-        yield (line.removeprefix("\ufeff") if number == 0 else line).rstrip("\r\n")
+    with _records(stdin) as stream:
+        for number, line in enumerate(stream):
+            yield (line.removeprefix("\ufeff") if number == 0 else line).rstrip("\r\n")
 
 
 def cli_words(message: str) -> str:
@@ -58,17 +105,25 @@ def check_usage(parser: argparse.ArgumentParser, args: argparse.Namespace) -> No
     if args.field is not None and args.field < 1:
         parser.error("--field must be 1 or more")
     if args.command != "format":
+        if args.bits and args.legacy:
+            parser.error("--legacy cannot be used with --bits")
         return
-    if args.precision < 0:
-        parser.error("--precision must be 0 or more")
+    if not 0 <= args.precision <= MAX_PRECISION:
+        parser.error("--precision must be an integer from 0 to 10000")
     units = _UNITS[(args.bits, args.system)]
     if args.unit is not None and args.unit not in units:
-        parser.error(f"--unit {args.unit!r} is not one of: {', '.join(units)}")
+        parser.error(f"--unit is not one of: {', '.join(units)}")
 
 
 def stop_on_closed_pipe(error: OSError) -> int:
     """Stop quietly when the reader went away (``| head``), as Python's docs advise."""
     if not isinstance(error, BrokenPipeError) and error.errno not in (errno.EPIPE, errno.EINVAL):
         raise error
-    os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+    try:
+        descriptor = sys.stdout.fileno()
+    except (AttributeError, io.UnsupportedOperation, ValueError):
+        sys.stdout = io.StringIO()
+    else:
+        with open(os.devnull, "wb") as sink:
+            os.dup2(sink.fileno(), descriptor)
     return 1

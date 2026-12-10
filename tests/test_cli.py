@@ -67,11 +67,11 @@ def test_errors_go_to_stderr(capsys: pytest.CaptureFixture[str], mp: pytest.Monk
     assert run(["parse", "1 KiB", "1 KB", "2 KiB"], mp) == 1
     captured = capsys.readouterr()
     assert captured.out == "1024\n"
-    assert captured.err.startswith("bytesz: error: 'KB' is ambiguous")
+    assert captured.err.startswith("bytesz: error: ambiguous size unit")
     assert run(["format", "1.5"], mp) == 1
     assert "not an integer count" in capsys.readouterr().err
     assert run(["format", "--field", "3"], mp, "1 2\n") == 1
-    assert "no field 3" in capsys.readouterr().err
+    assert "no requested field" in capsys.readouterr().err
     assert run(["format", "--unit", "kB", "5000"], mp) == 0
     assert capsys.readouterr().out == "5 kB\n"
 
@@ -113,11 +113,12 @@ def test_usage_errors_exit_2(capsys: pytest.CaptureFixture[str], mp: pytest.Monk
         ["format", "--unit", "XB", "5"],
         ["format", "--system", "iec", "--unit", "kB", "5"],
         ["format", "--bits", "--unit", "MiB", "5"],
+        ["parse", "--bits", "--legacy", "5Kb"],
     ):
         with pytest.raises(SystemExit) as caught:
             run(argv, mp)
         assert caught.value.code == 2
-    assert "--unit 'XB' is not one of" in capsys.readouterr().err
+    assert "--unit is not one of" in capsys.readouterr().err
 
 
 def test_closed_pipe_is_quiet() -> None:

@@ -97,9 +97,16 @@ rounding="half-up")` is 102.
 ## Exactness and huge values
 
 All arithmetic is integer or `Decimal` with enough precision for the input, so
-`parse("123456789012345678901234567890 QiB")` is exact and
-`parse(format(n, precision=110)) == n` holds for any `n`. Every power of 1000 or 1024
-divides into a terminating decimal, so `convert` never rounds.
+`parse("123456789012345678901234567890 QiB")` is exact. For nonnegative
+counts whose numeric field stays within the parser's limit,
+`parse(format(n, precision=110)) == n`. Use `signed=True` on both calls for negative
+counts. Every power of 1000 or 1024 divides into a terminating decimal, so
+`convert` never rounds.
+
+A parsed input or a CLI integer may have up to 10000 digits. Signs and decimal
+marks do not count toward the limit. Formatting supports 0 to 10000 decimal
+places; integer inputs to the Python formatting and conversion APIs are not
+subject to the text input limit.
 
 ## Signs and separators
 
@@ -118,9 +125,11 @@ from the locale. `separator` sets the text between number and unit when formatti
 | `SystemMismatchError` | an SI unit with `system="iec"` or the reverse | `InvalidSizeError` |
 | `FractionalBytesError` | not a whole byte and no `rounding` | `InvalidSizeError` |
 
-Each carries `.text` (the input) and `.unit` (the unit involved) when known. Bad
-option values (an unknown `system` or `rounding`) raise a plain `ValueError`, and a
-non-string input to `parse` raises `TypeError`.
+Each carries `.text` (the input) and `.unit` (the unit involved) when known.
+Generated messages do not quote those values. Treat the attributes as caller
+data; do not log them if they may contain private information. Bad option values
+raise `ValueError`, and a non-string input to `parse` raises `TypeError`.
+Boolean options require booleans. An unknown forced unit raises `UnknownUnitError`.
 
 ## Command line
 
@@ -135,7 +144,9 @@ bytesz parse  [--system iec|si] [--legacy] [--rounding MODE] [--signed]
 With no values, each line of stdin is one value. `--field N` converts only the Nth
 whitespace separated field and keeps the rest of the line, so a size in that field
 must be written without an inner space (`1.5MiB`). Blank lines pass through and a
-leading byte order mark is ignored. `format` takes plain ASCII integers only. The
-first error stops the run, goes to stderr, and the exit status is 1; usage errors,
-such as a negative `--precision` or an unknown `--unit`, exit with 2. Messages name
+leading byte order mark is ignored. Standard input is read as UTF-8. `format`
+takes plain ASCII integers only. `--legacy` is a byte-unit option and cannot be
+combined with `--bits`. The first conversion error stops the run, goes to stderr,
+and exits with 1. Usage errors such as an out-of-range `--precision` or unknown
+`--unit` exit with 2. A closed output pipe exits quietly with 1. Messages name
 the flags (`--signed`, `--legacy`) rather than the keyword arguments.

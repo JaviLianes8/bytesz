@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-import re
 from collections.abc import Callable, Mapping
 from decimal import Decimal, localcontext
 
+from ._checks import plain_text, require_bool
 from ._errors import (
     AmbiguousUnitError,
     ByteszError,
@@ -15,7 +15,16 @@ from ._errors import (
     UnknownUnitError,
 )
 from ._hints import BIT_SYMBOLS, byte_hint
-from ._types import Rounding, System, check_decimal_point, digit_count, exact_context, rounding_mode
+from ._number import numeric_parts
+from ._types import (
+    Rounding,
+    System,
+    decimal_mark,
+    digit_count,
+    exact_context,
+    rounding_mode,
+    system_name,
+)
 from ._units import (
     IEC_BARE,
     IEC_BASE,
@@ -26,14 +35,6 @@ from ._units import (
     SI_UNITS,
     UPPER_UNITS,
 )
-
-_PATTERNS = {
-    point: re.compile(
-        rf"^\s*([+-]?)([0-9]+(?:{re.escape(point)}[0-9]+)?)"
-        r"\s*([A-Za-z]*)\s*$"
-    )
-    for point in (".", ",")
-}
 
 
 def _factor(
@@ -55,20 +56,20 @@ def _factor(
         return int(IEC_BASE ** extra[suffix])
     if suffix in iec:
         if system == "si":
-            raise SystemMismatchError(f"{suffix!r} is an IEC unit but system is 'si'", unit=suffix)
+            raise SystemMismatchError("the unit is an IEC unit but system is 'si'", unit=suffix)
         return int(IEC_BASE ** iec[suffix])
     if system == "si" and suffix in si_pinned:
         return int(SI_BASE ** si_pinned[suffix])
     if suffix in si:
         if system == "iec":
-            raise SystemMismatchError(f"{suffix!r} is an SI unit but system is 'iec'", unit=suffix)
+            raise SystemMismatchError("the unit is an SI unit but system is 'iec'", unit=suffix)
         return int(SI_BASE ** si[suffix])
     if suffix in foreign:
-        raise UnknownUnitError(f"{suffix!r} is {foreign[suffix]}", unit=suffix)
+        raise UnknownUnitError(f"the unit is {foreign[suffix]}", unit=suffix)
     if suffix.upper() in upper:
         reason = hint(suffix, system, bool(extra))
-        raise AmbiguousUnitError(f"{suffix!r} is ambiguous; {reason}", unit=suffix)
-    raise UnknownUnitError(f"unknown size unit {suffix!r}", unit=suffix)
+        raise AmbiguousUnitError(f"ambiguous size unit; {reason}", unit=suffix)
+    raise UnknownUnitError("unknown size unit", unit=suffix)
 
 
 def _parse_with(
@@ -87,19 +88,17 @@ def _parse_with(
     signed: bool,
     decimal_point: str,
 ) -> int:
-    if system not in (None, "iec", "si"):
-        raise ValueError(f"unknown system {system!r}; use 'iec', 'si' or None")
-    check_decimal_point(decimal_point)
+    system = system_name(system)
+    decimal_point = decimal_mark(decimal_point)
     mode = None if rounding is None else rounding_mode(rounding)
-    if not isinstance(text, str):
-        raise TypeError(f"size must be a str, not {type(text).__name__}")
-
-    match = _PATTERNS[decimal_point].match(text)
-    if match is None:
-        raise InvalidSizeError(f"cannot parse size {text!r}", text=text)
-    sign, number, suffix = match.groups()
+    require_bool(signed, "signed")
+    original = plain_text(text)
+    if original is None:
+        raise TypeError("size must be a str")
+    text = original
+    sign, number, suffix = numeric_parts(text, decimal_point)
     if sign and not signed:
-        raise InvalidSizeError(f"{text!r} has a sign; pass signed=True to allow it", text=text)
+        raise InvalidSizeError("size has a sign; pass signed=True to allow it", text=text)
 
     try:
         factor = _factor(
@@ -125,7 +124,7 @@ def _parse_with(
         if total != total.to_integral_value():
             if mode is None:
                 raise FractionalBytesError(
-                    f"{text!r} is not a whole number of {what}", text=text, unit=suffix
+                    f"size is not a whole number of {what}", text=text, unit=suffix
                 )
             total = total.quantize(Decimal(1), rounding=mode)
     return int(total)
@@ -155,6 +154,7 @@ def parse(
     :class:`FractionalBytesError`. ``signed`` allows a leading "+" or "-".
     ``decimal_point`` is "." or ",". ``legacy`` reads the JEDEC style upper case
     units (KB, MB, GB ... and bare K, M, G) as powers of 1024; "kB" stays 1000.
+    A numeric field may have up to 10000 digits, including any fractional digits.
 
     >>> parse("1.5 MiB")
     1572864
@@ -163,7 +163,8 @@ def parse(
     >>> parse("1 MB", legacy=True)
     1048576
     """
-    if legacy and system == "si":
+    require_bool(legacy, "legacy")
+    if legacy and system_name(system) == "si":
         raise ValueError("legacy=True reads units as powers of 1024; it cannot pin system='si'")
     return _parse_with(
         text,

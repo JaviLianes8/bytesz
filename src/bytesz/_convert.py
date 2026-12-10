@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from ._errors import InvalidSizeError, UnknownUnitError
+from ._checks import count_value, plain_text
+from ._errors import UnknownUnitError
 from ._format import _exact
 from ._units import (
     IEC_BASE,
@@ -36,11 +37,11 @@ def convert(count: int, unit: str) -> Decimal:
     >>> convert(1, "KiB")
     Decimal('0.0009765625')
     """
-    if isinstance(count, bool) or not isinstance(count, int):
-        raise InvalidSizeError("count must be an int")
-    if unit not in _UNITS:
-        raise UnknownUnitError(f"unknown size unit {unit!r}", unit=unit)
-    base, exponent = _UNITS[unit]
+    count = count_value(count)
+    name = plain_text(unit)
+    if name is None or name not in _UNITS:
+        raise UnknownUnitError("unknown size unit", unit=name)
+    base, exponent = _UNITS[name]
     if count == 0:
         return Decimal(0)
     # Plain notation: keep integer digits, drop only zeros after the point.

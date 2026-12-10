@@ -1,0 +1,34 @@
+{
+  "nist-binary.html": {
+    "url": "https://physics.nist.gov/cuu/Units/binary.html",
+    "revision": "NIST reference",
+    "licence": "NIST public information",
+    "fetched": "2026-12-10",
+    "size": 15006,
+    "sha256": "39b9a843fa2477c2c7a44008604b6861480dbea8a21554b280dd6cd4ef736618"
+  },
+  "bipm-prefixes.html": {
+    "url": "https://www.bipm.org/en/committees/cg/cgpm/27-2022/resolution-3",
+    "revision": "27th CGPM Resolution 3 (2022)",
+    "licence": "BIPM copyright; not redistributed",
+    "fetched": "2026-12-10",
+    "size": 224754,
+    "sha256": "667b190bdd67a720d3488969b06c00c098b548227a262293bde5fc49b7121636"
+  },
+  "iec-catalog.html": {
+    "url": "https://webstore.iec.ch/en/publication/87379",
+    "revision": "IEC 80000-13:2025 catalog",
+    "licence": "IEC copyright; not redistributed",
+    "fetched": "2026-12-10",
+    "size": 430667,
+    "sha256": "eab24664b0df7bd99b51f73710922f1748265f962bebe1f0eb4ab407ac5b11e0"
+  },
+  "gnu-numfmt.c": {
+    "url": "https://raw.githubusercontent.com/coreutils/coreutils/v9.7/src/numfmt.c",
+    "revision": "GNU coreutils v9.7",
+    "licence": "GPL-3.0-or-later",
+    "fetched": "2026-12-10",
+    "size": 45117,
+    "sha256": "4d1a8e312698fe5037dc275d7817aae40075cbc0935ff6ced8a035940ccfac24"
+  }
+}

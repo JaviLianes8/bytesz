@@ -4,6 +4,15 @@
 "1.5 MiB". The unit alone decides the system: IEC units (KiB, MiB) are powers of
 1024 and SI units (kB, MB) are powers of 1000. Ambiguous spellings such as "KB"
 are rejected unless the caller opts into the legacy reading.
+
+>>> IEC_SUFFIXES[:3]
+('B', 'KiB', 'MiB')
+>>> SI_SUFFIXES[:3]
+('B', 'kB', 'MB')
+>>> system: System = "iec"
+>>> rounding: Rounding = "half-even"
+>>> format(1536, system=system, rounding=rounding)
+'1.5 KiB'
 """
 
 from __future__ import annotations
@@ -23,7 +32,9 @@ from ._parse import parse
 from ._types import Rounding, System
 from ._units import IEC_SUFFIXES, SI_SUFFIXES
 
-__version__ = "0.2.0"
+__version__ = "1.0.0"
+
+del annotations
 
 __all__ = [
     "IEC_SUFFIXES",
