@@ -6,6 +6,29 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-10
+
+### Stable
+
+- The fifteen public names, IEC and SI byte/bit unit tables, exact conversions,
+  rounding directions and console/module entry points.
+
+### Changed
+
+- Parsing separates numbers and suffixes in one pass so invalid trailing text
+  cannot cause quadratic whitespace backtracking. Numeric text and CLI integers
+  support up to 10000 digits, and formatting precision ranges from 0 to 10000.
+- Library errors retain the explicit `.text` and `.unit` metadata without quoting
+  caller values in messages. Command-line usage and conversion diagnostics likewise
+  do not echo invalid values or input lines.
+- Options are validated by their declared types, and valid string and integer
+  subclasses use the stored value without calling subclass normalization hooks.
+- The CLI reads UTF-8 stdin, handles text integers beyond Python's default
+  conversion limit, rejects `--legacy --bits`, and treats a closed output pipe
+  quietly for help, version and conversion output.
+- Source archives contain library source, the license and consumer documentation;
+  test data, development notes and release reports are not included.
+
 ## [0.2.0]
 
 ### Added

@@ -132,3 +132,8 @@ def test_huge_values_stay_exact() -> None:
 def test_high_precision_is_exact() -> None:
     assert format(1, unit="KiB", precision=10) == "0.0009765625 KiB"
     assert format(3, unit="QiB", precision=120).endswith("QiB")
+
+
+def test_rounding_carries_negative_counts_by_magnitude() -> None:
+    assert format(-999_999, system="si", precision=2, signed=True) == "-1 MB"
+    assert format(-1_048_575, system="iec", precision=2, signed=True) == "-1 MiB"

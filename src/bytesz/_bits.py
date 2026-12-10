@@ -23,7 +23,7 @@ def format_bits(
 ) -> str:
     """Convert a bit count into a human size such as "1.5 Mibit" or "1.5 Mbit".
 
-    Takes the same options as :func:`bytesz.format`. Units are written with the
+    Takes the same options and precision limit as :func:`bytesz.format`. Units are written with the
     unambiguous "bit" symbol (bit, Kibit, Mibit ... or bit, kbit, Mbit ...).
 
     >>> format_bits(1_500_000, system="si")
@@ -57,7 +57,7 @@ def parse_bits(
     Accepts the "bit" symbol (kbit, Mibit) and the short "b" symbol (kb, Mb, Kib).
     A bare number, "b" or "bit" is a count of bits. Upper case "Kb" is rejected as
     ambiguous, just like "KB" in :func:`bytesz.parse`. The other options behave
-    exactly as in :func:`bytesz.parse`.
+    exactly as in :func:`bytesz.parse`, including the 10000-digit numeric-field limit.
 
     >>> parse_bits("100 Mbit")
     100000000

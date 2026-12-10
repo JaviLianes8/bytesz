@@ -1,5 +1,7 @@
 # bytesz
 
+[![PyPI version](https://img.shields.io/pypi/v/bytesz)](https://pypi.org/project/bytesz/)
+
 Strict two-way conversion between byte counts and human sizes with explicit IEC and SI units.
 Typed, exact (integer and `Decimal` arithmetic only), zero dependencies, with a small CLI.
 
@@ -38,8 +40,9 @@ parse("1.5 B")  # FractionalBytesError: not a whole number of bytes
 parse("1 kB", system="iec")  # SystemMismatchError: an SI unit under a pinned IEC system
 ```
 
-Every input error is a `ByteszError` (a `ValueError`) carrying `.text` and `.unit`. Bad
-option values raise a plain `ValueError`, and a non-string input to `parse` a `TypeError`.
+Size errors are `ByteszError` subclasses (also `ValueError`), carrying `.text` and
+`.unit` when available. Diagnostics do not echo those values. Invalid options raise
+`ValueError`; non-string parse inputs raise `TypeError`.
 
 ## Options
 
@@ -84,30 +87,28 @@ bytesz parse --legacy 4KB             # 4096
 du -b * | bytesz format --field 1     # rewrite one column, like numfmt --field
 ```
 
-Values come from the arguments or, when there are none, one per line from stdin.
-Errors go to stderr with exit status 1. `bytesz --help` lists every option.
+Values come from the arguments or, when there are none, one per line from UTF-8 stdin.
+Conversion errors exit with status 1, and invalid command usage exits with 2.
+`bytesz --help` lists all options.
 
 ## Why
 
-Human byte sizes are a well known trap: `KB` means 1000 bytes to a disk vendor and
-1024 bytes to an operating system, and most libraries quietly pick one. The popular
-options lean on guessing or only go one way: `humanize` and `hurry.filesize` format
-numbers but do not parse them back, `humanfriendly` parses but treats `KB` and `KiB`
-as the same 1024 based value, and `bitmath` mixes bits and bytes with a broad API.
+Spelling matters: `kB` means 1000 bytes, `KiB` means 1024, and `KB` is ambiguous.
+`bytesz` keeps those cases separate and leaves rounding to the caller. Use
+`convert` for an exact decimal quotient, `format` for a rounded label, and
+`parse` for a whole byte count or a typed error.
 
-`bytesz` is deliberately narrow and strict. The unit alone decides the system, both
-directions are exact, and anything ambiguous or fractional is rejected with a clear
-error instead of being rounded, unless you ask for rounding. Reach for it when a
-wrong factor of 1024 would be a real bug, such as quotas, billing, or on-disk
-accounting. With matching `--round` and `--format=%.Nf`, its formatting agrees with
-GNU `numfmt` (checked in the test suite on seeded values), except where `numfmt` itself
-drifts because it divides in floating point.
+The CLI follows the field-oriented use of GNU `numfmt`. The test suite compares
+shared units and rounding directions against a real GNU executable, with separate
+checks for cases where its floating-point arithmetic differs from an exact quotient.
 
-See [GUIDE.md](GUIDE.md) for the rules in depth.
+See the [guide](https://github.com/JaviLianes8/bytesz/blob/main/GUIDE.md) for units,
+limits, and exact error contracts, or the
+[changelog](https://github.com/JaviLianes8/bytesz/blob/main/CHANGELOG.md) for upgrade notes.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](https://github.com/JaviLianes8/bytesz/blob/main/LICENSE).
 
 ## Links
 

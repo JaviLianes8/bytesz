@@ -4,15 +4,16 @@ from __future__ import annotations
 
 from decimal import Decimal, localcontext
 
+from ._checks import count_value, plain_text, precision_value, require_bool
 from ._errors import InvalidSizeError, SystemMismatchError, UnknownUnitError
 from ._types import (
     Rounding,
     System,
-    check_decimal_point,
-    check_system,
+    decimal_mark,
     digit_count,
     exact_context,
     rounding_mode,
+    system_name,
 )
 from ._units import (
     IEC_BASE,
@@ -28,19 +29,17 @@ def _table(system: str | None, bits: bool, unit: str | None) -> tuple[str, int, 
     """Pick the system (inferred from ``unit`` when not given), its base and suffixes."""
     iec = IEC_BIT_SUFFIXES if bits else IEC_SUFFIXES
     si = SI_BIT_SUFFIXES if bits else SI_SUFFIXES
-    if system is not None:
-        check_system(system)
     if unit is not None:
         if unit not in iec and unit not in si:
             kind = "bit" if bits else "size"
-            raise UnknownUnitError(f"unknown {kind} unit {unit!r}", unit=unit)
+            raise UnknownUnitError(f"unknown {kind} unit", unit=unit)
         owner = "iec" if unit in iec else "si"
         if system is None or unit in (iec if system == "iec" else si):
             system = system or owner
         else:
             name = "an IEC" if owner == "iec" else "an SI"
             raise SystemMismatchError(
-                f"{unit!r} is {name} unit but system is {system!r}", unit=unit
+                f"the selected unit is {name} unit but system is {system!r}", unit=unit
             )
     if system == "si":
         return "si", SI_BASE, si
@@ -54,11 +53,11 @@ def _exact(count: int, base: int, exponent: int) -> Decimal:
 
 
 def _check_count(count: object, signed: bool) -> int:
-    if isinstance(count, bool) or not isinstance(count, int):
-        raise InvalidSizeError("byte count must be an int")
-    if count < 0 and not signed:
-        raise InvalidSizeError("byte count must not be negative; pass signed=True to allow it")
-    return count
+    require_bool(signed, "signed")
+    number = count_value(count)
+    if number < 0 and not signed:
+        raise InvalidSizeError("count must not be negative; pass signed=True to allow it")
+    return number
 
 
 def _text(value: Decimal, trailing_zeros: bool, decimal_point: str) -> str:
@@ -83,11 +82,19 @@ def _render(
     decimal_point: str,
     separator: str,
 ) -> str:
-    system, base, suffixes = _table(system, bits, unit)
-    if isinstance(precision, bool) or not isinstance(precision, int) or precision < 0:
-        raise ValueError("precision must be a non-negative int")
+    system = system_name(system)
+    if unit is not None:
+        unit = plain_text(unit)
+        if unit is None:
+            raise UnknownUnitError("unit must be a string")
+    _, base, suffixes = _table(system, bits, unit)
+    precision = precision_value(precision)
     mode = rounding_mode(rounding)
-    check_decimal_point(decimal_point)
+    decimal_point = decimal_mark(decimal_point)
+    require_bool(trailing_zeros, "trailing_zeros")
+    joiner = plain_text(separator)
+    if joiner is None:
+        raise ValueError("separator must be a string")
     step = Decimal((0, (1,), -precision))
 
     if unit is not None:
@@ -108,7 +115,7 @@ def _render(
             exponent += 1
             continue
         break
-    return f"{_text(rounded, trailing_zeros, decimal_point)}{separator}{suffixes[exponent]}"
+    return f"{_text(rounded, trailing_zeros, decimal_point)}{joiner}{suffixes[exponent]}"
 
 
 def format(
@@ -130,7 +137,8 @@ def format(
     The largest unit that keeps the number at or above one is chosen, the value
     is rounded to ``precision`` decimals with ``rounding``, and if the rounded
     value reaches the next unit it carries over (1048575 is "1 MiB", not
-    "1024 KiB"). Trailing zeros are dropped unless ``trailing_zeros`` is true.
+    "1024 KiB"). Precision can range from 0 to 10000. Trailing zeros are dropped
+    unless ``trailing_zeros`` is true.
 
     ``unit`` forces one unit, such as "MiB" or "kB", with no carry; a unit from
     the other system than an explicit ``system`` raises SystemMismatchError.

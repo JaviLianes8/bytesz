@@ -5,6 +5,8 @@ from __future__ import annotations
 import decimal
 from typing import Final, Literal
 
+from ._checks import plain_text
+
 System = Literal["iec", "si"]
 """A size system: "iec" (powers of 1024, KiB) or "si" (powers of 1000, kB)."""
 
@@ -31,23 +33,28 @@ ROUNDING_MODES: Final[dict[str, str]] = {
 
 def rounding_mode(rounding: str) -> str:
     """Return the ``decimal`` rounding constant for a public rounding name."""
-    try:
-        return ROUNDING_MODES[rounding]
-    except KeyError:
-        names = ", ".join(repr(name) for name in ROUNDING_MODES)
-        raise ValueError(f"unknown rounding {rounding!r}; use one of {names}") from None
+    name = plain_text(rounding)
+    if name is None or name not in ROUNDING_MODES:
+        names = ", ".join(ROUNDING_MODES)
+        raise ValueError(f"unknown rounding; use one of {names}")
+    return ROUNDING_MODES[name]
 
 
-def check_system(system: object) -> None:
-    """Reject anything that is not "iec" or "si"."""
-    if system not in ("iec", "si"):
-        raise ValueError(f"unknown system {system!r}; use 'iec' or 'si'")
+def system_name(value: object) -> str | None:
+    if value is None:
+        return None
+    name = plain_text(value)
+    if name not in ("iec", "si"):
+        raise ValueError("unknown system; use 'iec', 'si' or None")
+    return name
 
 
-def check_decimal_point(decimal_point: object) -> None:
-    """Accept only "." or "," as the decimal separator."""
-    if decimal_point not in (".", ","):
-        raise ValueError(f"decimal_point must be '.' or ',', not {decimal_point!r}")
+def decimal_mark(value: object) -> str:
+    mark = plain_text(value)
+    if mark not in (".", ","):
+        raise ValueError("decimal_point must be '.' or ','")
+    assert mark is not None
+    return mark
 
 
 def exact_context(prec: int) -> decimal.Context:

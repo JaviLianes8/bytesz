@@ -6,10 +6,13 @@ import argparse
 import re
 import sys
 from collections.abc import Callable, Sequence
+from contextlib import closing
+from decimal import Decimal
 
 from . import __version__
 from ._bits import format_bits, parse_bits
-from ._cli_support import INTEGER, check_usage, cli_words, inputs, stop_on_closed_pipe
+from ._checks import MAX_DIGITS
+from ._cli_support import INTEGER, Parser, check_usage, cli_words, inputs, stop_on_closed_pipe
 from ._errors import ByteszError
 from ._format import format as format_size
 from ._parse import parse
@@ -48,7 +51,7 @@ def _common(sub: argparse.ArgumentParser) -> None:
 
 def build_parser() -> argparse.ArgumentParser:
     """Return the argument parser for the ``bytesz`` command."""
-    parser = argparse.ArgumentParser(
+    parser = Parser(
         prog="bytesz",
         description="Convert byte counts to and from human sizes (IEC KiB or SI kB).",
         epilog=_EPILOG,
@@ -87,11 +90,13 @@ def _converter(args: argparse.Namespace) -> Callable[[str], str]:
         def convert_format(token: str) -> str:
             token = token.strip()
             if not INTEGER.fullmatch(token):
-                raise ByteszError(f"not an integer count: {token!r}")
+                raise ByteszError("not an integer count")
             if token.startswith("+") and not args.signed:
-                raise ByteszError(f"{token!r} has a sign; pass --signed to allow it")
+                raise ByteszError("count has a sign; pass --signed to allow it")
+            if len(token.lstrip("+-")) > MAX_DIGITS:
+                raise ByteszError("count supports at most 10000 digits")
             return render(
-                int(token),
+                int(Decimal(token)),
                 system=args.system,
                 precision=args.precision,
                 rounding=args.rounding or "half-up",
@@ -122,7 +127,7 @@ def _converter(args: argparse.Namespace) -> Callable[[str], str]:
                 decimal_point=args.decimal_point,
                 legacy=args.legacy,
             )
-        return str(value)
+        return f"{Decimal(value):f}"
 
     return convert_parse
 
@@ -130,34 +135,51 @@ def _converter(args: argparse.Namespace) -> Callable[[str], str]:
 def _replace_field(line: str, field: int, convert: Callable[[str], str]) -> str:
     if not line.strip():
         return line
-    spans = [m.span() for m in re.finditer(r"\S+", line)]
-    if field > len(spans):
-        raise ByteszError(f"line has no field {field}: {line!r}")
-    start, end = spans[field - 1]
-    return line[:start] + convert(line[start:end]) + line[end:]
+    for number, token in enumerate(re.finditer(r"\S+", line), 1):
+        if number == field:
+            start, end = token.span()
+            return line[:start] + convert(line[start:end]) + line[end:]
+    raise ByteszError("line has no requested field")
 
 
-def main(argv: Sequence[str] | None = None) -> int:
-    """Run the command line interface and return the exit status."""
-    parser = build_parser()
-    args = parser.parse_args(argv)
-    check_usage(parser, args)
+def _write_lines(args: argparse.Namespace) -> None:
     convert = _converter(args)
-    try:
-        for item in inputs(args.values, sys.stdin):
+    with closing(inputs(args.values, sys.stdin)) as records:
+        for item in records:
             field = args.field
             if not item.strip():
-                out = item  # blank lines pass through
+                out = item
             elif field is None:
                 out = convert(item)
             else:
                 out = _replace_field(item, field, convert)
             sys.stdout.write(out + "\n")
-        sys.stdout.flush()
-    except (ByteszError, ValueError) as error:
-        sys.stdout.flush()
-        sys.stderr.write(f"bytesz: error: {cli_words(str(error))}\n")
-        return 1
+    sys.stdout.flush()
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Run the command line interface and return the exit status."""
+    parser = build_parser()
+    try:
+        try:
+            args = parser.parse_args(argv)
+        except SystemExit as error:
+            if error.code == 0:
+                sys.stdout.flush()
+            raise
+        check_usage(parser, args)
+        try:
+            _write_lines(args)
+        except ValueError as error:
+            sys.stdout.flush()
+            if isinstance(error, UnicodeDecodeError):
+                message = "input is not valid UTF-8"
+            elif isinstance(error, UnicodeEncodeError):
+                message = "output cannot be encoded"
+            else:
+                message = cli_words(str(error))
+            sys.stderr.write(f"bytesz: error: {message}\n")
+            return 1
     except OSError as error:
         return stop_on_closed_pipe(error)
     return 0
